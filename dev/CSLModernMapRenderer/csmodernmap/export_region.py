@@ -85,15 +85,30 @@ def size_pair(size):
 
 
 def document_bounds(document):
-    from .map_extent import _tile_bounds, _tile_info, hundred_tiles_bounds, map_grid_unavailable
-    if map_grid_unavailable(document):
+    from .map_extent import (_tile_bounds, _tile_info, cs2_export_bounds, document_game,
+                             hundred_tiles_bounds, map_grid_unavailable)
+    cs2 = document_game(document) == "cs2"
+    if map_grid_unavailable(document) and not cs2:
         return _object_bounds(document)
     tiles = hundred_tiles_bounds(document)
     terrain = getattr(document, "terrain", None)
     if terrain is not None and terrain.rows > 0 and terrain.cols > 0 and terrain.cell > 0:
         x, z = float(terrain.origin.x), float(terrain.origin.z)
         bounds = (x, z, x + terrain.cols * terrain.cell, z + terrain.rows * terrain.cell)
+        if cs2:
+            exact = cs2_export_bounds(document, "terrain_bounds_xz")
+            if exact is not None:
+                try:
+                    return clip_bounds(bounds, exact)
+                except ValueError:
+                    pass
         return normalize_bounds(bounds, tiles) if tiles is not None else bounds
+    if cs2:
+        city = cs2_export_bounds(document, "playable_bounds_xz")
+        if city is not None:
+            return city
+        if map_grid_unavailable(document):
+            return _object_bounds(document)
     return _tile_bounds(_tile_info(document)) or DEFAULT_WORLD
 
 

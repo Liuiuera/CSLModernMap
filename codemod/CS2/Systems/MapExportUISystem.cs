@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Colossal.PSI.Common;
+using CSLModernMap.Settings;
 using Game;
 using Game.City;
 using Game.UI.Localization;
@@ -25,7 +26,9 @@ namespace CSLModernMap.Systems
 
         private static MapExportUISystem s_Instance;
 
-        private (GameManager Game, bool Satellite)? m_PendingExport;
+        private enum SatelliteExportMode { None, Capture, Unsupported }
+
+        private (GameManager Game, SatelliteExportMode Satellite)? m_PendingExport;
         private bool m_OpenAfterExport;
 
         private Task<ExportResult> m_ExportTask;
@@ -35,6 +38,7 @@ namespace CSLModernMap.Systems
         private EntityQuery m_BuildingQuery;
         private EntityQuery m_TreeQuery;
         private EntityQuery m_DistrictQuery;
+        private EntityQuery m_MapTileQuery;
         private EntityQuery? m_LeisureDistrictQuery;
 
         private readonly Dictionary<Entity, string> m_PrefabNameCache = new Dictionary<Entity, string>();
@@ -56,6 +60,7 @@ namespace CSLModernMap.Systems
             m_NodeQuery = CreateStableQuery(ComponentType.ReadOnly<Game.Net.Node>());
             m_EdgeQuery = CreateStableQuery(ComponentType.ReadOnly<Game.Net.Edge>());
             m_TreeQuery = CreateTreeQuery();
+            m_MapTileQuery = CreateStableQuery(ComponentType.ReadOnly<Game.Areas.MapTile>());
 
             m_BuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -158,12 +163,12 @@ namespace CSLModernMap.Systems
             }
         }
 
-        private void ProcessExport(GameManager game, bool satellite)
+        private void ProcessExport(GameManager game, SatelliteExportMode satellite)
         {
             try
             {
                 var directory = ExportPaths.EnsureExportDirectory();
-                if (satellite)
+                if (satellite == SatelliteExportMode.Capture)
                 {
                     m_SatelliteExport = RunSatelliteExport(game, directory);
                     game.StartCoroutine(m_SatelliteExport);
@@ -171,7 +176,11 @@ namespace CSLModernMap.Systems
                 }
 
                 MarkExportStarted("CSLModernMap.UI.ExportProgress.CapturingCity");
-                var result = CaptureCmmExport(out var text, out var attachments, directory);
+                (string Code, string Message)? satelliteIssue = null;
+                if (satellite == SatelliteExportMode.Unsupported)
+                    satelliteIssue = ("SATELLITE_UNSUPPORTED_MAP_SIZE",
+                        ModText.Get("CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize"));
+                var result = CaptureCmmExport(out var text, out var attachments, directory, satelliteIssue: satelliteIssue);
                 BeginExportWrite(result, text, attachments);
             }
             catch (Exception e)

@@ -8,7 +8,7 @@ import tempfile
 
 from ..export_region import dimensions_from_spans, document_bounds, normalize_bounds, oriented_spans, output_rotation
 from ..layers.registry import layer_directory
-from ..map_extent import document_city_bounds, document_tile_grid
+from ..map_extent import document_city_bounds, document_has_outside_terrain, document_tile_grid
 from ..output_profiles import (
     OUTPUT_PROFILE_SETTING_KEY, OUTPUT_PROFILE_TARGETS,
     update_output_profile, validate_output_profile,
@@ -65,11 +65,7 @@ def range_tile_grid(self):
 
 
 def has_outside_terrain(self) -> bool:
-    grid = self.range_tile_grid()
-    if grid is None or grid.game != "cs2":
-        return False
-    terrain = self.document.terrain
-    return min(terrain.cols, terrain.rows) * terrain.cell > grid.tile_m * grid.grid * 1.01
+    return document_has_outside_terrain(self.document)
 
 
 def can_preview_outside_terrain(self) -> bool:

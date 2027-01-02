@@ -22,6 +22,15 @@ TILE_GRIDS = {
     "cs1": TileGrid("cs1", 1920.0, 9, (1, 3, 5, 9)),
     "cs2": TileGrid("cs2", 14336.0 / 23.0, 23, (3, 9, 15, 21, 23)),
 }
+CS2_STANDARD_SPAN = 14336.0
+MIN_OVERVIEW_ZOOM = 8
+
+
+def overview_min_zoom(bounds):
+    """在原版最大外围范围以上，每翻倍允许缩小一级。"""
+    x, z, east, north = bounds
+    ratio = max(east - x, north - z) / (4 * CS2_STANDARD_SPAN)
+    return max(0, MIN_OVERVIEW_ZOOM - math.ceil(math.log2(max(1, ratio))))
 
 
 def square_region(bounds, side, center=(.5, .5)):
@@ -83,12 +92,44 @@ def hundred_tiles_bounds(document):
         return _tile_bounds(raw)
 
 
+def cs2_export_bounds(document, key):
+    if document_game(document) != "cs2":
+        return None
+    meta = getattr(document, "extensions", {}).get("cs2")
+    if not isinstance(meta, dict):
+        return None
+    raw = meta.get(key)
+    if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+        return None
+    try:
+        x, z, east, north = map(float, raw)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if -math.inf < x < east < math.inf and -math.inf < z < north < math.inf:
+        return x, z, east, north
+
+
+def _expanded_cs2(bounds):
+    return max(bounds[2] - bounds[0], bounds[3] - bounds[1]) > CS2_STANDARD_SPAN + .01
+
+
 def layer_grid_bounds(document):
     """用于地表与区划掩膜的固定格线，局部视图仍对齐同一原点。"""
     from .export_region import DEFAULT_WORLD, document_bounds
+    if document_game(document) == "cs2":
+        city = document_city_bounds(document)
+        return city if _expanded_cs2(city) else DEFAULT_WORLD
     if map_grid_unavailable(document):
         return document_bounds(document)
     return hundred_tiles_bounds(document) or DEFAULT_WORLD
+
+
+def layer_grid_cell(document, bounds, cell):
+    """扩展地图的全图栅格保持在约 2160×2160 格以内。"""
+    if document_game(document) == "cs2" and _expanded_cs2(bounds):
+        span = max(bounds[2] - bounds[0], bounds[3] - bounds[1])
+        return cell * max(1, math.ceil(span / (2160 * cell)))
+    return cell
 
 
 def grid_window(bounds, view, cell, *, centers=False):
@@ -114,15 +155,30 @@ def document_city_bounds(document):
     """城市地块范围不随 CS2 外围地形扩大。"""
     from .export_region import document_bounds
     bounds = document_bounds(document)
-    grid = document_tile_grid(document)
-    if grid is None or grid.game != "cs2":
+    if document_game(document) != "cs2":
         return bounds
     x0, z0, x1, z1 = bounds
-    city = _tile_bounds(_tile_info(document))
+    city = cs2_export_bounds(document, "playable_bounds_xz") or _tile_bounds(_tile_info(document))
     if city is None:
+        grid = document_tile_grid(document)
+        if grid is None:
+            return bounds
         cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
         half = grid.grid * grid.tile_m / 2
         city = cx - half, cz - half, cx + half, cz + half
     a, b, c, d = city
     left, bottom, right, top = max(x0, a), max(z0, b), min(x1, c), min(z1, d)
     return (left, bottom, right, top) if left < right and bottom < top else bounds
+
+
+def document_has_outside_terrain(document):
+    from .export_region import document_bounds
+    if document_game(document) != "cs2":
+        return False
+    terrain = document.terrain
+    if min(terrain.rows, terrain.cols) <= 0:
+        return False
+    x, z, east, north = document_bounds(document)
+    a, b, c, d = document_city_bounds(document)
+    tolerance = terrain.cell if cs2_export_bounds(document, "terrain_bounds_xz") is None else .01
+    return max(a - x, b - z, east - c, north - d) > tolerance

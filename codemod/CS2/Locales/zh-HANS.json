@@ -14,6 +14,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "继续导出",
   "CSLModernMap.UI.SatelliteSave.Back": "返回存档",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "卫星图采集失败，已保存普通地图。",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "卫星图仅支持原版尺寸地图，已保存不含卫星图的地图。",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "正在采集卫星图…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "卫星图导出已取消。",
   "OptionLabel.IncludeSatelliteImage": "导出卫星图（实验性）",

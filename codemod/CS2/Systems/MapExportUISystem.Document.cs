@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Unity.Entities;
 using UnityEngine;
 
@@ -13,7 +14,7 @@ namespace CSLModernMap.Systems
     public sealed partial class MapExportUISystem
     {
         private ExportResult CaptureCmmExport(out string[] text, out (CmmTrees Trees, string AnRoadNames) attachments, string outputDirectory,
-            SatelliteCapture.Image satellite = null, string satelliteWarning = null)
+            SatelliteCapture.Image satellite = null, (string Code, string Message)? satelliteIssue = null)
         {
             var includeOutsideTerrain = Mod.Settings.IncludeOutsideTerrain;
 
@@ -27,8 +28,8 @@ namespace CSLModernMap.Systems
             var exportedNodes = new HashSet<Entity>();
             var exportedNetworks = new HashSet<Entity>();
             var issues = new CmmIssueCollector();
-            if (satelliteWarning != null)
-                issues.Warn("SATELLITE_CAPTURE_FAILED", satelliteWarning);
+            if (satelliteIssue is { } issue)
+                issues.Warn(issue.Code, issue.Message);
 
             var nodeJson = new StringBuilder(2 * 1024 * 1024);
             var networkJson = new StringBuilder(12 * 1024 * 1024);
@@ -65,8 +66,7 @@ namespace CSLModernMap.Systems
                 },
                 anonymized = false, crs = "world-meters-y-up; rows=north", source_path = ""
             };
-            var grid = new { columns = 23, rows = 23, tile_size_m = 14336d / 23,
-                origin = new[] { terrain.CityOrigin.x, terrain.CityOrigin.y }, source = "standard" };
+            var grid = CaptureMapTileGrid();
             var image = "";
             if (satellite != null)
             {
@@ -95,6 +95,8 @@ namespace CSLModernMap.Systems
                 ",\"issues\":", issues.ToJson(),
                 ",\"extensions\":{\"map_tile_grid\":", JsonConvert.SerializeObject(grid),
                 ",\"cs2\":{\"game_version\":", JsonConvert.ToString(Application.version),
+                BoundsProperty("playable_bounds_xz", terrain.PlayableBounds),
+                BoundsProperty("terrain_bounds_xz", terrain.TerrainBounds),
                 ",\"world\":", JsonConvert.ToString(World.Name),
                 ",\"traffic_snapshot\":", traffic.MetadataJson(),
                 ",\"cargo_routes\":", transit.CargoRouteCount.ToString(CultureInfo.InvariantCulture),
@@ -102,6 +104,13 @@ namespace CSLModernMap.Systems
             };
             return new ExportResult(path, now, nodeCount, networkCount, buildingCount,
                 transit.StopCount, transit.LineCount, issues.Count, issues.First);
+        }
+
+        private static string BoundsProperty(string name, Unity.Mathematics.float4? bounds)
+        {
+            if (!bounds.HasValue) return "";
+            var b = bounds.Value;
+            return ",\"" + name + "\":" + new JArray(b.x, b.y, b.z, b.w).ToString(Formatting.None);
         }
     }
 }

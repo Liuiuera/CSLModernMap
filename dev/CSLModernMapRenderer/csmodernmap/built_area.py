@@ -5,7 +5,7 @@ import numpy as np
 import contourpy
 from PIL import Image, ImageDraw, ImageFilter
 
-from .map_extent import grid_window, layer_grid_bounds
+from .map_extent import grid_window, layer_grid_bounds, layer_grid_cell
 from .natural_landscape import is_natural_landscape
 
 WORLD_MIN = -8640.0
@@ -267,6 +267,7 @@ def built_area_outlines(
     """提取世界坐标轮廓。预览在平滑后才判断外环和孔洞。"""
     if not getattr(source, "buildings", None) and not include_parks:
         return []
+    cell_meters = layer_grid_cell(source, layer_grid_bounds(source), cell_meters)
     excl = DEFAULT_EXCLUDE_SERVICES if exclude_services is None else tuple(exclude_services)
     got = _build_area_mask(
         source, cell_meters, buffer_meters, excl, include_parks,

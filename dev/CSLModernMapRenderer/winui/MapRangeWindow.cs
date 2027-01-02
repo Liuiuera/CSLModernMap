@@ -54,7 +54,7 @@ internal sealed class MapRangeWindow
             FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         controls.Children.Add(_full);
         if (_outside.Visibility == Visibility.Visible) controls.Children.Add(_outside);
-        controls.Children.Add(_tiles);
+        if (limit > 0) controls.Children.Add(_tiles);
         var presets = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         foreach (var item in profile.GetProperty("presets").EnumerateArray())
         {
@@ -63,8 +63,11 @@ internal sealed class MapRangeWindow
             button.Click += (_, _) => { _count.Value = n; _tiles.IsChecked = true; };
             presets.Children.Add(button);
         }
-        controls.Children.Add(presets);
-        controls.Children.Add(_count);
+        if (limit > 0)
+        {
+            controls.Children.Add(presets);
+            controls.Children.Add(_count);
+        }
         controls.Children.Add(_manual);
         var redraw = new Button { Content = UiLanguage.Text("MapRangeWindow_View_83BD870016") };
         redraw.Click += (_, _) => { _manual.IsChecked = true; _status.Text = UiLanguage.Text("MapRangeWindow_View_615E061A2F"); };

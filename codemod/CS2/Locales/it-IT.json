@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "Continua l’esportazione",
   "CSLModernMap.UI.SatelliteSave.Back": "Torna indietro per salvare",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "Acquisizione dell’immagine satellitare non riuscita. La mappa è stata salvata senza l’immagine.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "Le immagini satellitari sono disponibili solo per le mappe di dimensioni standard. La mappa è stata salvata senza immagine satellitare.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "Acquisizione dell’immagine satellitare…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "Esportazione dell’immagine satellitare annullata.",
   "OptionLabel.IncludeSatelliteImage": "Esporta immagine satellitare (sperimentale)",

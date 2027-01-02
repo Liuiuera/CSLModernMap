@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "エクスポートを続行",
   "CSLModernMap.UI.SatelliteSave.Back": "戻って保存",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "衛星画像の撮影に失敗しました。マップは衛星画像なしで保存されました。",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "衛星画像は標準サイズのマップでのみ利用できます。マップは衛星画像なしで保存されました。",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "衛星画像を撮影中…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "衛星画像のエクスポートをキャンセルしました。",
   "OptionLabel.IncludeSatelliteImage": "衛星画像をエクスポート（実験的機能）",

@@ -5,6 +5,7 @@ using Colossal.PSI.Common;
 using CSLModernMap.Settings;
 using Game;
 using Game.SceneFlow;
+using Game.Simulation;
 using Game.UI;
 using Game.UI.Localization;
 
@@ -70,9 +71,16 @@ namespace CSLModernMap.Systems
             system.m_PreparingExport = true;
             try
             {
-                bool satellite = mode == GameMode.Game && Mod.Settings.IncludeSatelliteImage;
+                var satellite = SatelliteExportMode.None;
+                if (mode == GameMode.Game && Mod.Settings.IncludeSatelliteImage)
+                {
+                    var terrain = system.World.GetExistingSystemManaged<TerrainSystem>();
+                    satellite = terrain != null && TerrainExport.IsExpandedPlayableArea(terrain.playableArea)
+                        ? SatelliteExportMode.Unsupported
+                        : SatelliteExportMode.Capture;
+                }
                 var warning = openAfterwards ? await PrepareViewer(game) : null;
-                if (satellite)
+                if (satellite == SatelliteExportMode.Capture)
                 {
                     int choice = await Confirm(game, "CSLModernMap.UI.SatelliteSave.Title", "CSLModernMap.UI.SatelliteSave.Message",
                         "CSLModernMap.UI.SatelliteSave.Continue", "CSLModernMap.UI.SatelliteSave.Back");

@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "Продолжить экспорт",
   "CSLModernMap.UI.SatelliteSave.Back": "Вернуться к сохранению",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "Не удалось сделать спутниковый снимок. Карта сохранена без снимка.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "Спутниковые снимки доступны только для карт стандартного размера. Карта сохранена без спутникового снимка.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "Создание спутникового снимка…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "Экспорт спутникового снимка отменён.",
   "OptionLabel.IncludeSatelliteImage": "Экспортировать спутниковый снимок (экспериментально)",
