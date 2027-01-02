@@ -21,7 +21,7 @@ from ..cmm.surface_model import (
     SurfaceModel,
     WorldTransform,
 )
-from ..map_extent import hundred_tiles_bounds, layer_grid_bounds
+from ..map_extent import hundred_tiles_bounds, layer_grid_bounds, layer_grid_cell
 from ..natural_landscape import is_natural_landscape
 from ..ground_model import _chamfer_distance
 from .surface_cache import SurfaceCache
@@ -246,10 +246,10 @@ class SurfaceCompiler:
         cached = self.cache.get(key) if self.cache is not None else None
         if cached is not None:
             return cached
-        x, z, east, north = layer_grid_bounds(document)
-        transform = WorldTransform(x, z, options.cell_meters,
-                                   round((north - z) / options.cell_meters),
-                                   round((east - x) / options.cell_meters))
+        bounds = layer_grid_bounds(document)
+        x, z, east, north = bounds
+        cell = layer_grid_cell(document, bounds, options.cell_meters)
+        transform = WorldTransform(x, z, cell, round((north - z) / cell), round((east - x) / cell))
         water = _resample_scalar(document, transform) if options.include_water else None
         occupancy = distance = None
         if options.include_buildings:

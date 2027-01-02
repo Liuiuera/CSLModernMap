@@ -11,9 +11,10 @@ from shapely import STRtree
 from shapely.geometry import shape
 
 from .export_clip import clip_collection
+from .map_extent import MIN_OVERVIEW_ZOOM
 from .map_lod import compile_road_axes
 
-MIN_ZOOM, MAX_ZOOM, BUILDING_ZOOM = 8, 16, 14
+MAX_ZOOM, BUILDING_ZOOM = 16, 14
 EXTENT = 8192
 BLOCK_SIZE = 320_000
 ROAD_PAINT = "featureId roadId rank sortKey flatGroup styleKey sourceStyleKey geometryRole mode level".split()
@@ -155,7 +156,8 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
     paired = payload.get("pairedTheme")
     layers = {}
     road_sets = {}
-    metadata = {"minZoom": MIN_ZOOM, "maxZoom": MAX_ZOOM, "buildingZoom": BUILDING_ZOOM,
+    min_zoom = manifest["world"].get("minZoom", MIN_OVERVIEW_ZOOM)
+    metadata = {"minZoom": min_zoom, "maxZoom": MAX_ZOOM, "buildingZoom": BUILDING_ZOOM,
                 "roadKinds": [], "blocks": {}, "pairedLayers": {}}
     for theme, scene in ((payload, bundle), (paired, alternate_bundle)):
         if theme is None:
@@ -211,7 +213,7 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
     west, south = _mercator(*geo[0])
     east, north = _mercator(*geo[1])
     road_layers = {}
-    for z in range(MIN_ZOOM, MAX_ZOOM + 1):
+    for z in range(min_zoom, MAX_ZOOM + 1):
         tiers = (("overview",) if z < 12 else ("overview", "district") if z == 12 else
                  ("district",) if z == 13 else ("middle",) if z < 16 else ("detail",))
         road_layers = {
@@ -223,6 +225,8 @@ def prepare_tiles(payload, bundle, alternate_bundle, read_source, check_cancel):
         active = {name: layer for tier in tiers for name, layer in road_layers[tier].items()}
         if z >= BUILDING_ZOOM - 1:
             active.update(layers)
+        if not active:
+            continue
         scale = 2 ** z
         for x in range(max(0, math.floor(west * scale) - 1), min(scale, math.floor(east * scale) + 2)):
             for y in range(max(0, math.floor((1 - north) * scale) - 1),

@@ -62,7 +62,7 @@ namespace CSLModernMap.Systems
             var simulation = World.GetExistingSystemManaged<SimulationSystem>();
             var previousSpeed = simulation.selectedSpeed;
             SatelliteCapture.Image satellite = null;
-            string satelliteWarning = null;
+            (string Code, string Message)? satelliteIssue = null;
             ExportResult result;
             string[] text;
             (CmmTrees Trees, string AnRoadNames) attachments;
@@ -76,7 +76,8 @@ namespace CSLModernMap.Systems
                         catch (Exception error)
                         {
                             Mod.log.Warn("[export] Satellite capture failed. Continuing with city data: " + error);
-                            satelliteWarning = ModText.Get("CSLModernMap.UI.ExportProgress.SatelliteSkipped");
+                            satelliteIssue = ("SATELLITE_CAPTURE_FAILED",
+                                ModText.Get("CSLModernMap.UI.ExportProgress.SatelliteSkipped"));
                             simulation.selectedSpeed = previousSpeed;
                             break;
                         }
@@ -84,14 +85,14 @@ namespace CSLModernMap.Systems
                     }
                 }
 
-                ExportReport.MarkRunning(satelliteWarning == null
+                ExportReport.MarkRunning(satelliteIssue == null
                     ? "CSLModernMap.UI.ExportProgress.CapturingCity"
                     : "CSLModernMap.UI.ExportProgress.CapturingCityWithoutSatellite");
                 // Give the UI time to repaint and Unity time to release the capture textures.
                 yield return null;
                 yield return null;
 
-                result = CaptureCmmExport(out text, out attachments, directory, satellite: satellite, satelliteWarning: satelliteWarning);
+                result = CaptureCmmExport(out text, out attachments, directory, satellite, satelliteIssue);
             }
             finally
             {

@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "내보내기 계속",
   "CSLModernMap.UI.SatelliteSave.Back": "돌아가서 저장",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "위성 이미지 캡처에 실패했습니다. 지도는 위성 이미지 없이 저장되었습니다.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "위성 이미지는 표준 크기 지도에서만 사용할 수 있습니다. 지도를 위성 이미지 없이 저장했습니다.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "위성 이미지 캡처 중…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "위성 이미지 내보내기가 취소되었습니다.",
   "OptionLabel.IncludeSatelliteImage": "위성 이미지 내보내기 (실험적 기능)",

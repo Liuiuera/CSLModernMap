@@ -142,9 +142,12 @@ struct MapRangeProfile {
         status.textColor = .secondaryLabelColor
         let help = NSTextField(wrappingLabelWithString: localized("按住鼠标左键拖动以框选范围；手动范围内可拖动已选区域。"))
         help.textColor = .secondaryLabelColor
-        let controls = column([label("输出范围", 16, .semibold), mode, label("每边地块数"), tiles, presets, redraw, summary, status, help], gap: 12)
+        var rangeControls: [NSView] = [label("输出范围", 16, .semibold), mode]
+        if profile.limit > 0 { rangeControls += [label("每边地块数"), tiles, presets] }
+        let controls = column(rangeControls + [redraw, summary, status, help], gap: 12)
         controls.widthAnchor.constraint(equalToConstant: 270).isActive = true
-        for v in [mode, tiles, status, help] { v.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true }
+        for v in [mode, status, help] { v.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true }
+        if profile.limit > 0 { tiles.widthAnchor.constraint(equalTo: controls.widthAnchor).isActive = true }
         canvas.widthAnchor.constraint(equalToConstant: 420).isActive = true
         canvas.heightAnchor.constraint(equalToConstant: 420).isActive = true
         let content = row([controls, canvas], gap: 18); content.alignment = .top

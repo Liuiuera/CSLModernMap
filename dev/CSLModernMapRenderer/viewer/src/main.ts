@@ -2504,6 +2504,8 @@ async function loadScene(provider: ResourceProvider, requestedRevision: number,
   preview3d.terrainAvailable = !!manifest.preview3d && !QUALITY_SAMPLE;
   preview3d.setAvailable(!preserveArtwork && (EMBEDDED || !manifest.exportRegion));
   labelLayoutKey = '';
+  const minZoom = manifest.world.minZoom ?? 8;
+  if (map.getMinZoom() !== minZoom) map.setMinZoom(minZoom);
   if (!coverMap) map.setMaxBounds(manifest.exportRegion ? manifest.world.geoBounds : null);
   const mark = (key: string) => appliedSources.set(key, sourceVersion(key));
   for (const key of Object.keys(sourceIds)) {

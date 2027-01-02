@@ -17,6 +17,7 @@ from shapely import make_valid
 from shapely.geometry import LineString, Point, box, mapping, shape
 
 from .export_region import clip_bounds, normalize_bounds
+from .map_extent import overview_min_zoom
 from .preview_geojson import geo_bounds
 
 
@@ -226,7 +227,8 @@ def clip_export_payload(result, bounds, originals, image_source):
                     # Viewer 用实际纹理尺寸检查显卡上限。
                     manifest["satelliteSize"] = list(size)
                 manifest[corner_key] = [[left, top], [right, top], [right, bottom], [left, bottom]]
-    manifest["world"] = {**manifest.get("world", {}), "bounds": region, "geoBounds": geo}
+    manifest["world"] = {**manifest.get("world", {}), "bounds": region, "geoBounds": geo,
+                         "minZoom": overview_min_zoom(region)}
     manifest["initialRegion"] = region
     manifest["exportRegion"] = region
     navigation = result["embedded"]["sources"].get("navigation.json")

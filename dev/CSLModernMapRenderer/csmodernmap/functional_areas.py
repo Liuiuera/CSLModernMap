@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from .building_categories import building_categories
 from .built_area import _dilate_binary, _mask_polygons
 from .spatial import building_bbox
-from .map_extent import grid_window, layer_grid_bounds
+from .map_extent import grid_window, layer_grid_bounds, layer_grid_cell
 from .natural_landscape import is_natural_landscape
 
 CELL = 10
@@ -34,12 +34,13 @@ def functional_areas(session, coverage):
         return
 
     bounds = layer_grid_bounds(document)
+    cell = layer_grid_cell(document, bounds, CELL)
     windows = {}
     for key in sorted(groups):
         west, south, east, north = zip(*(building_bbox(b) for b in groups[key]))
-        pad = CELL * (radius + 3)
+        pad = cell * (radius + 3)
         view = min(west) - pad, min(south) - pad, max(east) + pad, max(north) + pad
-        window = grid_window(bounds, view, CELL)
+        window = grid_window(bounds, view, cell)
         if window:
             windows[key] = window
     if not windows:
@@ -51,9 +52,9 @@ def functional_areas(session, coverage):
     for label, (key, (x, z, east, north)) in enumerate(windows.items(), 1):
         mask = Image.new("L", (east - x + 1, north - z + 1))
         draw = ImageDraw.Draw(mask)
-        ox, oz = bounds[0] / CELL + x, bounds[1] / CELL + z
+        ox, oz = bounds[0] / cell + x, bounds[1] / cell + z
         for b in groups[key]:
-            draw.polygon([(p.x / CELL - ox, p.z / CELL - oz) for p in b.footprint.points], fill=255)
+            draw.polygon([(p.x / cell - ox, p.z / cell - oz) for p in b.footprint.points], fill=255)
         density = np.asarray(mask.filter(ImageFilter.BoxBlur(radius)))
         window = np.s_[z - z0:north - z0 + 1, x - x0:east - x0 + 1]
         np.copyto(owners[window], label, where=density > best[window])
@@ -67,7 +68,7 @@ def functional_areas(session, coverage):
         boxes = np.asarray([building_bbox(b) for b in buildings])
         index = STRtree(points((boxes[:, :2] + boxes[:, 2:]) / 2))
         field = owners[window] == label
-        for rings in _mask_polygons(field, CELL, bounds[0] + x * CELL, bounds[1] + z * CELL):
+        for rings in _mask_polygons(field, cell, bounds[0] + x * cell, bounds[1] + z * cell):
             polygon = Polygon(rings[0], rings[1:])
             if polygon.area < 1600:
                 continue

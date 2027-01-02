@@ -24,7 +24,7 @@ export type SceneManifest = {
   htmlQuality?: string;
   completion?: 'base' | 'complete';
   roadOrder?: {flatGroups?: unknown[]};
-  world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]] };
+  world: { bounds?: [number, number, number, number]; geoBounds: [[number, number], [number, number]]; minZoom?: number };
   sources: Record<string, string>;
   sourceRevisions: Record<string, number>;
   poiAtlas?: { appearance?: 'light' | 'dark'; image: string; index: string };

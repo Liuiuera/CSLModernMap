@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "Continuar exportação",
   "CSLModernMap.UI.SatelliteSave.Back": "Voltar para salvar",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "A captura da imagem de satélite falhou. O mapa foi salvo sem a imagem.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "As imagens de satélite só estão disponíveis em mapas de tamanho padrão. O mapa foi salvo sem imagem de satélite.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "Capturando imagem de satélite…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "Exportação da imagem de satélite cancelada.",
   "OptionLabel.IncludeSatelliteImage": "Exportar imagem de satélite (experimental)",

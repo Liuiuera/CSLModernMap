@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "Kontynuuj eksport",
   "CSLModernMap.UI.SatelliteSave.Back": "Wróć, aby zapisać",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "Nie udało się przechwycić obrazu satelitarnego. Mapę zapisano bez obrazu.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "Obrazy satelitarne są dostępne tylko dla map o standardowym rozmiarze. Mapę zapisano bez obrazu satelitarnego.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "Przechwytywanie obrazu satelitarnego…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "Anulowano eksport obrazu satelitarnego.",
   "OptionLabel.IncludeSatelliteImage": "Eksportuj obraz satelitarny (eksperymentalne)",

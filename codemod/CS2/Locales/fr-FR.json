@@ -13,6 +13,7 @@
   "CSLModernMap.UI.SatelliteSave.Continue": "Poursuivre l’exportation",
   "CSLModernMap.UI.SatelliteSave.Back": "Revenir pour enregistrer",
   "CSLModernMap.UI.ExportProgress.SatelliteSkipped": "La capture de l’image satellite a échoué. La carte a été enregistrée sans image satellite.",
+  "CSLModernMap.UI.ExportProgress.SatelliteUnsupportedMapSize": "Les images satellite sont disponibles uniquement pour les cartes de taille standard. La carte a été enregistrée sans image satellite.",
   "CSLModernMap.UI.ExportProgress.CapturingSatellite": "Capture de l’image satellite…",
   "CSLModernMap.UI.ExportProgress.SatelliteCancelled": "Exportation de l’image satellite annulée.",
   "OptionLabel.IncludeSatelliteImage": "Exporter une image satellite (expérimental)",

@@ -21,7 +21,7 @@ from .theme_contract import area_coverage
 from .services.forest import DEFAULT_COVERAGE, EDGE as FOREST_EDGE, forest_grid
 from .city_growth import GrowthIndex, validate_stage
 from .i18n import tr
-from .map_extent import layer_grid_bounds
+from .map_extent import layer_grid_bounds, overview_min_zoom
 from .performance import perf_span, measured
 from .preview_geojson import (
     METERS_PER_DEGREE, geo_bounds, world_to_geo, _feature, building_anchors, road_anchors,
@@ -893,6 +893,7 @@ class PreviewSceneCompiler:
                 "world": {
                     "bounds": world,
                     "geoBounds": geo_bounds(world),
+                    "minZoom": overview_min_zoom(world),
                     "projection": "csl-local-v1",
                     "orientation": "screen-right=-z;screen-up=+x",
                     "worldToGeo": {"lng": "-z/111195", "lat": "x/111195"},

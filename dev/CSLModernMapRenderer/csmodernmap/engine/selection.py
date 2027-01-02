@@ -3,7 +3,7 @@ import uuid
 
 from ..i18n import tr
 from ..layers.district_layer import region_renderable, visible_administrative_districts
-from ..map_extent import document_city_bounds, square_region
+from ..map_extent import document_city_bounds, document_game, square_region
 from ..map_overview import build_map_overview
 
 
@@ -100,11 +100,11 @@ class Selection:
 
     def preset(self, params):
         grid = self.backend.range_tile_grid()
-        world = self.backend.world_rect()
+        city = document_city_bounds(self.backend.document)
         n = int(params["tiles"])
-        if grid is None or not 1 <= n <= grid.limit(world):
+        if grid is None or not 1 <= n <= grid.limit(city):
             raise ValueError("invalid range tile count")
-        return {"bounds": square_region(world, n * grid.tile_m)}
+        return {"bounds": square_region(city, n * grid.tile_m)}
 
     def profile(self):
         backend = self.backend
@@ -112,12 +112,13 @@ class Selection:
             return {"available": False}
         grid = backend.range_tile_grid()
         world, city = backend.world_rect(), document_city_bounds(backend.document)
-        result = {"available": grid is not None, "worldBounds": world, "cityBounds": city}
-        if grid is None:
+        game = document_game(backend.document)
+        result = {"available": grid is not None or game == "cs2", "worldBounds": world, "cityBounds": city}
+        if not result["available"]:
             return result
-        limit = grid.limit(world)
-        return {**result, "game": grid.game, "limit": limit,
-                "presets": [n for n in grid.presets if n <= limit],
+        limit = grid.limit(city) if grid else 0
+        return {**result, "game": game, "limit": limit,
+                "presets": [n for n in grid.presets if n <= limit] if grid else [],
                 "hasOutside": backend.has_outside_terrain(), "previews": self._overviews(city, world)}
 
     def _overviews(self, city, world):
